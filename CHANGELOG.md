@@ -1,5 +1,236 @@
 # Changelog
 
+## [5.0.3] - 2026-11-27
+
+**评审第三至十八轮补丁：根目录语义、写入边界、有效配置与预览一致性收敛。全局部署边界前置校验覆盖所有写入路径（命令 Skill/后处理），预览与执行共用同一校验。核心与三适配器发行版本对齐到 5.0.3（边界 API `_mkdir_within`/`assert_global_component_boundary` 首发，依赖下限随之提升）。**
+
+### 写入边界精化：符号链接管理的合法全局共享（round34）
+
+- 全局部署边界守卫精化（评审 round30 #4 方向）：越界符号链接目标**在 git 工作区内→拒绝**（零项目写入不变）；目标在**非 git 的用户/宿主目录→放行**（如 `~/.claude/skills/x -> ~/.agents/skills/x` 的跨宿主共享技能，是合法全局配置管理，非项目逃逸）。组件目录自身越界、嵌套越界、部署锁越界三处同原则。
+- 修复本地 5.0.3 部署被共享技能链接误拦的问题；旧边界测试的逃逸目标改为 git 项目以保留「项目逃逸拒绝」语义。
+
+### Release Stabilization（round33，架构验收 PASS 后首修）
+
+- 架构验收 PASS，Zero-Init 持续重构结束、转入稳定维护。本轮仅两项发布前小修补：
+- **P2**：`update --if-needed` 的跳过判定——已安装 generator 版本不可验证（None）时**不满足跳过条件**（与 `_installed_adapter_version` 注释一致）；实际能否部署仍由兼容门禁裁决。跳过判定提为模块级 `_host_deployment_current` 以便直接验证。
+- **P3**：Bash 相对 `cd` 回归用例改用**两个不同治理根**的 repo fixture，使「对执行目录解析」与「对治理根解析」产生不同结果，具备区分度。
+
+### 收口与稳定（round32，CONDITIONAL PASS 三项）
+
+- **Execution CWD 与 Governance Root 解耦**（Finding 1，P1）：修复 round31 引入的回归——`hook_entry` 区分 `execution_cwd`（原始 session cwd，解析相对 command/patch/file 路径）与 `root`（canonical 项目身份，治理/配置/Evidence）。`check_edit_tool`/`check_apply_patch_tool` 增 `execution_cwd` 参数，相对路径对执行目录解析、治理仍对项目根；Bash 相对 `cd`/`git -C` 对执行目录解析后再解析治理根。monorepo 子目录的相对 apply_patch 不再裁决错文件。
+- **Config Discovery 收敛到 Git Worktree 边界**（Finding 2，P2）：`find_pactkit_yaml_layers` 的向上发现以 git worktree 为上界——独立内层 Git repo 不发现外层项目配置，monorepo 子目录仍找到仓库顶；非 git 目录保留向上。诊断与执行作用域一致。
+- **Manifest 记录 Adapter 版本**（Finding 3，P2）：`write_deploy_manifest` 增 `adapter_version`（实际安装发行包版本，复用注册来源检测）；`update --if-needed` 逐 Host 消费 adapter 版本——adapter 独立升级（core 不变）不再被跳过。
+- 评审建议本轮后结束持续重构、转向稳定；其余新能力暂缓。
+
+### Root/Config 作用域横向收口（round31，API 级）
+
+- **配置读取作用域由 API 自身表达**（Finding 1）：`load_effective_config` / `load_effective_config_with_source` 传入**显式已解析项目根**时默认 `bounded=True`（只读本项目，不向上借用外层项目）；`root=None` 才是 discovery。`config_source_facts` 对已解析根默认 bounded；发现型诊断 `effective_config_source` 显式保留向上。不再逐点 `bounded=True`，新增消费者默认落在正确作用域。
+- **Hook 消费统一 Root 解析契约**（Finding 2）：`hook_entry` 不再用 payload 的原始 session cwd 直接覆盖 root，而是对其重新执行 canonical 项目解析（git 有界，与 CLI 同一契约）——monorepo 子目录治理项目根而非原始子目录；未采纳 cwd 回退自身。Root/Policy/Evidence 跨 CLI 与 Hook 同一项目身份。
+- 评审 Finding 3/4/5/6 经对照当前代码核实已在 round7–30（`db204252`）修复（多 Host `--if-needed`、默认全局写入边界、drift 空集合、集成预览披露），本轮评审基于推送前旧提交 `0f5e3a0`。
+
+### 归属/预览/卸载/兼容一致性深化（round26–30）
+
+- **预览取 Host 实际写入计划**：新增 `preserve_writer_paths` 与 `ownership_hashes` 两个 SPI（DeployerBase 默认 + Codex 覆盖）。预览的非文件分类与归属判断不再靠 Core 布局猜测，而是取适配器实际写入器/合并账本——Codex sprint 阶段胶囊、命令引用与执行同源（round26 #2、round27 #2、round28 #2）。
+- **版本兼容 fail-closed**：`packaging` 声明为运行时依赖；兼容检查用标准 PEP 440 排序（`5.0.2+build1`/`rc1` 不再冒充新补丁），从**实际注册发行包名**读版本；已注册 Adapter 版本不可验证时**阻止写入**，`--allow-adapter-skew` 可显式覆盖（round26 #3、round27 #1、round28 #1、round29 #1、round30 #3）。
+- **卸载时序与边界**：先持久化撤销冲突归属（保留受管边界供重试）→清候选→最后删清单；首次删除前标记 `uninstalling`，`update --if-needed` 识别该状态不跳过修复；卸载走 Host 合并归属并清除命令账本；清单/账本删除复用受管边界校验，符号链接外泄不删外部文件（round26 #1、round27 #3、round28 #3、round29 #2、round30 #2）。
+- **更新/卸载同根互斥**：新增边界保护的 `global_deploy_lock`（锁路径越界即拒绝，预览同条件），全局部署与卸载共用每根独占锁，避免并发删掉刚写的新清单（round29 #3、round30 #1）。
+- Codex 适配器：sprint 阶段引用走共享归属写入器；回滚事务纳入全部 Skill/命令/脚本候选（详见 pactkit-codex CHANGELOG）。
+
+### 卸载清 manifest + Codex 归属写入 + 预览批次停止（round25）
+
+- `run_uninstall` 在候选清理后**清除部署 manifest**（init 的逆操作）：旧版误登记的用户 Agent 哈希不再因候选被扫掉而在重装时复活，卸载后重装仍保留用户原件（#1）。
+- 批量预览遇 `would fail` 产物冲突（如目录占用 `.pactkit-version`）即停批次，沿用路径边界拒绝的停止语义，不再列实际执行到不了的后续 Host（#3）。
+- Codex 适配器：普通 Skill 与命令 SKILL.md 改用 Core 共享 `preserve_or_write`（覆盖前归属判断），归属读取走冲突感知 `load_previous_hashes`，被保留的命令不登记进命令账本——实际写入与预览的 preserve-writer 分类一致（#2，详见 pactkit-codex CHANGELOG）。
+
+### 升级归属读取冲突排除 + 预览按写入策略分类（round24）
+
+- `load_previous_hashes` 在**读取归属时**排除仍有 `.pactkit-new` 兄弟的记录：已发布 5.0.0/5.0.1 曾把用户编辑的 Agent 原件误登记进 manifest，升级到新版后首次更新/停用清理/卸载不再据这条旧记录覆盖或删除原件（新清单过滤写在写后、太晚）。覆盖、`retire_disabled_skills`、uninstall、预览 `_proven` 共用这一冲突感知视图（#1）。
+- 预览 `_diff_deploy_tree` 的归属读取改走 `load_previous_hashes`（不再直读 json），与执行同源。
+- 提取 `preserve_writer_artifacts` 作为**单一枚举源**：`pactkit_owned_files` 消费它做哈希（冲突守卫统一），预览据 `preserve_writer_relpaths` 区分非文件目标的写入策略——preserve_or_write 管理的产物被目录占用时报「preserve」，直接原子写入的产物（Gate 插件/manifest/合并语义文档）被占用时报「would fail」，与实际执行一致（#2）。
+
+### Agent 归属冲突守卫 + 预览 skew 透传 + 非文件保留（round23）
+
+- `pactkit_owned_files` 的 **Agent 分支**补上 `.pactkit-new` 冲突守卫（与 Skills/命令/规则同判据）：用户编辑的 Agent 原件被写入器保留后，最终 manifest 不再认领其哈希，连续两次更新都不覆盖原件（Classic/OpenCode/DSH 共享此逻辑，#1）。
+- **同类缺陷一并收口**：prompt-form 命令分支同样补上守卫（SPEC-4.0-09 记录的不对称即此缺陷的休眠形态，copilot 自有写入器暂不产候选）；原钉住不对称的测试改为钉住「每种布局都拒绝认领被保留原件」。
+- `--allow-adapter-skew` 透传到预览**渲染**（不止筛选）：版本不匹配但已显式允许、真实路径合法的 Adapter，预览不再因 `deploy()` 默认 `allow_skew=False` 复检而报错，与实际执行一致（#2）。
+- 预览 `_diff_deploy_tree` 沿用写入器的文件类型判断：目标路径被目录/特殊文件占用时输出「preserve (non-file at target path)」，不再 `read_bytes()` 触发 `IsADirectoryError` 崩溃（#3）。
+
+### 首次安装边界 + 失败重试归属 + 预览/执行同选择（round22）
+
+- `_git_worktree_root` 对**尚不存在**的全局目录从解析后最近一个已存在父目录判定工作区归属：`~/.config` symlink 到仓库内目录、`opencode/` 尚未创建时，首次安装不再把「git 子进程 cwd 不存在」误读为「无工作区」而在项目里创建全局目录（#1）。
+- OpenCode 移除中途按目录名/文件名登记哈希的两段遍历；归属只在最终 `write_deploy_manifest` 提交时记录（`pactkit_owned_files` 的 `.pactkit-new` 守卫排除被保留的用户原件）。Gate 插件写入失败后，重试不再把用户原件误认作 PactKit 已管理文件而覆盖（#2）。
+- 预览与执行共用同一份 Host 选择结果 `select_global_deploy_hosts`（复用 `global_write_roots` 候选枚举 + 执行侧 compat/global-only/`--allow-adapter-skew` 过滤）：被跳过的 Host 的越界目录不再让预览误报批次停止，`--allow-adapter-skew` 透传到预览（#3）。复用既有候选源，不新增宿主名字符串派发点（SPI firewall 棘轮保持绿）。
+
+### 工作区归属判定 + Skill 用户保护 + 批量语义（round21）
+
+- 全局根边界用 `_git_worktree_root` 判定解析后目标是否**属于** Git 工作区：symlink 到仓库子目录（`tools/claude/`）也拒绝，不再只看直接 `.git` 子项（#1）。
+- 普通 Skill 的 CLI→script 转换经 `_deploy_skills(content_transform=)` 在归属判断前完成，用户编辑的 SKILL.md 被保留而非被后处理改写（与命令同序，#2）。
+- `--format all --check` 遇越界 Host 即停（匹配执行批次语义），不再列后续 Host 的变更（#3）。
+- 命令保护回归用例改用实际命中转换规则的文本，断言原件字节不变 + `.pactkit-new` 候选（#4）。
+- 修复预存测试：OpenCode 插件激活标记（含 DSH `.agents/pactkit.yaml`）从判据泄漏检查中排除（激活标记由独立测试钉住同源）。
+
+### 全局根重叠 + 用户文件保护 + DSH 版本契约（round20）
+
+- `assert_global_component_boundary` 校验全局根**本身**不是 Git 项目工作区：`~/.claude` 整体 symlink 到项目时，创建组件前拒绝（Story B 零项目写入，#1）。
+- OpenCode CLI→script 转换经 `_deploy_commands(content_transform=)` 在归属判断**之前**完成，用户编辑过的命令文件被保留而非被后处理改写（#2）。
+- DSH 版本 5.0.3、依赖下限 `>=5.0.3`（`assert_global_component_boundary` 首发版本，#3）。
+- 全局 `--check` 与执行共用 `extra_dirs=("plugins",)`，OpenCode 插件越界预览也报 abort（#4）。
+- 真实 adapter 回归用例在未注册环境 skip（Core 派发验证用注册测试 adapter，真实 adapter 用例由安装候选包的环境执行，#5）。
+
+### Core 派发层强制边界 + 跟随根内链接（round19）
+
+- Core 全局派发（format=all 与单格式）在调用 adapter **之前**自行执行 `assert_global_component_boundary`，不依赖 adapter 版本——只升级 Core 时旧 adapter 的写入路径也被拦截（#3）；DSH 共享 Skill 清理前同样受校验（#2）。
+- `_reject_escaping_symlinks_under` 跟随**根内** symlink（环保护）：`skills/project-sprint`→根内目录→`references`→项目 的嵌套越界被捕获，目录扫描不再漏掉经根内链接访问的越界（#1）。
+- `assert_global_component_boundary(extra_dirs=)` 纳入 OpenCode `plugins/`，插件越界在其他组件写入前拒绝（#4）。
+- 回归用例断言边界拒绝原因（非仅非零退出），确认调用进入 adapter 而非参数解析错误（#5）。
+
+### 全局写入统一边界 + 版本契约对齐（round18）
+
+- `assert_global_component_boundary`：全局部署在**任何**写入前校验组件目录自身+子树，越界即终止——覆盖 Codex 命令 Skill（atomic_write）、OpenCode 命令后处理等所有下游写入路径（Story B R1，#1）。
+- 版本契约：边界 API 首发于 core 5.0.3，三适配器版本与依赖下限提升至 `>=5.0.3,<5.1.0`，杜绝与无该 API 的 core 组合触发 ImportError（#2）。
+- 全局 `--check` 改用与执行相同的 `assert_global_component_boundary`，顶层组件目录自身越界（指向外部空目录）也报 abort（#3）。
+- integration 首写前清单纳入项目根 `.pactkit-backups/`，Hook 备份越界在配置提升前拒绝（#4）。
+
+### 嵌套路径终止 + 预览同校验 + 锁先于 bootstrap（round17）
+
+- `_mkdir_within` 越界即**抛异常终止部署**（不再返回 False 让调用方继续）：嵌套 `skills/<name>/`、`scripts/` 越界 symlink 在首次创建前终止；Classic 与 Codex 全局 Skill 部署同覆盖（#1）。
+- 全局 `--check` 扫描真实根组件子树越界 symlink，报告与执行一致的 abort；Hook 备份预览校验 `.pactkit-backups/` 边界，越界报 refused（#2）。
+- bootstrap 写 `.version` 前若 `locks/` 越界则跳过：锁路径检查先于 bootstrap，拒绝时零写入（#3）。
+- Codex 分类表补 `_mkdir_within` 行；新增真实 CLI 端到端见证。
+
+### 边界失败即终止 + bootstrap 边界 + 迁移判定顺序（round16）
+
+- Classic 全局部署在组件目录越界时**终止该 Host 部署**（先于任何 mkdir/写入/清理）：命令归属清单与旧 Skill 清理不再落到项目（#1）。
+- `record_version`（bootstrap）写 `.version` 前校验 `.pactkit/` 真实路径：真实 CLI 先跑 bootstrap 也不会在外部目录写版本标记（#2）。
+- `predict_channel_install` 在合并**前**检测原始 MCP handler，真实旧 MCP Hook 迁移的备份不再漏报（#3）。
+- 新增真实 CLI 端到端见证（subprocess 走完整 bootstrap+dispatch 流程，非单元绕过）。
+
+### 共享写入器边界 + 预览备份 + reconcile 顺序（round15）
+
+- 共享写入器 `preserve_or_write` 校验真实落点：`~/.claude/skills/` 等父目录越界 symlink 拒绝写入（覆盖 Classic 全局 Skill/Rule/Agent，Story B，#1）。
+- `predict_channel_install` 报告 MCP→shell 迁移的备份写入（`.pactkit-backups/`），预览不再只报 Hook 文件更新（#2）。
+- `config reconcile --apply-safe` 在 promotion 写根级配置**之前**校验锁路径，越界即拒绝退出 1；sync refused 也退出非零，不再先写后退 0（#3）。
+
+### 父目录边界 + 单次提交 + 锁边界 + 预览深层判定（round14）
+
+- OpenCode 全局 gate plugin 写入前校验真实路径：`plugins/` 越界 symlink 拒绝落盘到项目（原子写只保护最终替换，父目录链接仍决定 temp/final 位置，Story B，#1）。
+- `write_deploy_manifest` 增 `extra_files`：OpenCode plugin 归属与 version+digest 在**同一次** manifest 提交落盘，中断不会留下「已标记完成但 plugin 归属待补」（#2）。
+- `sync_project_config` 校验 `.pactkit/locks/config-sync.lock` 真实路径，越界锁目录拒绝（即使配置无需更新，#3）。
+- `predict_channel_install` 复用实际 hooks 结构校验（hooks 须 dict、PreToolUse 须 list）+ hook 合并 + ownership 判定，`{"hooks":[]}` 等会拒绝的情形预览不再误报 update（#4）。
+
+### 全局写入边界 + 部署完成时序 + 预览判定（round13）
+
+- 全局 manifest 写入（`write_deploy_manifest`）校验真实路径并原子写：`~/.claude/.pactkit-deployed.json` 若是指向项目文件的 symlink，拒绝跟随覆盖（Story B 全局边界，#1）。
+- OpenCode 先装 gate plugin 再 stamp manifest（version+digest）：plugin 写入失败/中断时 manifest 不被标记完成，`--if-needed` 会修复而非跳过留下缺失/旧版 Gate（#2）。
+- 共享层外链：`plan_migrations` 与 `sync_project_config`/`preview_project_config` 均校验共享层真实路径，越界 symlink 拒绝读取/补版本/替换（#3）。
+- `integrate --check` 复用实际 gate 安装判定（`predict_channel_install`）：`enterprise.no_git` 报 skipped、损坏 JSON 报 refused，不再把跳过/拒绝误报成写入（#4）。
+
+### 提升引擎边界 + 记录判据 + 预览补全（round12）
+
+- 配置提升**引擎本身**（`plan_migrations`）在读源/写目标前校验项目边界：经越界 symlink 的 Host 副本是外部配置，拒绝提升成本地共享契约；覆盖 `config reconcile --apply-safe` 与 integrate 提升所有入口（#1）。
+- `update --if-needed` 按各 Host **实际写出的 manifest 记录**（`pactkit_version` + `deploy_input_digest`）判断当前；OpenCode/DSH 只写 manifest（无 `.pactkit-version`）不再被反复部署（#2）。
+- `integrate --check` 列出项目 gate channel（`.claude/settings.json`/`.codex/hooks.json`）与 ownership（`.pactkit/artifacts.json`）的创建/更新，首次集成写入可见（#3）。
+
+### 契约边界 + 按 Host 跳过（round11）
+
+- 契约准入与迁移入口加项目边界：经越界 Host 目录 symlink 找到的配置层**不是**本项目契约，判 BLOCKED，`reconcile`/`--apply-safe` 不再沿链接改写外部文件（Story C，#1）。
+- `update --if-needed` 按 `global_write_roots` 的**每个**选中 Host 判断是否当前，全部当前才跳过；Classic 当前但新装 Codex 未部署不再被提前跳过（#3）。
+- 预览 sync 比较 shadow 内**部署后**的源与目标（镜像实际 sync），部署已把目标改成与源相同则不再误报覆盖（#2）。
+
+### schema 统一判定 + 预览迁移后计算（round10）
+
+- `schema_version` 是格式级字段：准入校验**每个**适用层的声明，共享层声明不受支持版本（如 99）即使 Host 覆盖层声明 1 也 BLOCKED，跨 Host 一致；顶层文件改用 `_load_layer`（非 UTF-8 不再抛异常绕过准入）（#1）。
+- 预览 sync 在 shadow **promotion+deploy 之后**用迁移后的 canonical 计算：原本相同的两份副本，canonical 被 auto-merge 删除旧 `version` 字段后仍会整份覆盖另一份，预览如实报告（#2）。
+- sync 预览测试显式注册测试 Host 并断言具体路径，Core 发布环境（无 Codex/OpenCode）不再零覆盖空过（#3）。
+
+### 准入同解析 + 清单补全（round9）
+
+- 准入复用 `_load_layer`：`_declared_schema_version` 对每个适用层用与有效配置相同的读取/编码/**结构**校验——语法合法但结构无效（YAML 列表/标量）的共享层判 corrupt，跨 Host 一致 BLOCKED（#1）。
+- Core 单测不再依赖已安装 Copilot：注册提供文件清单的测试 Adapter 验证 SPI；真实 Copilot 嵌套链接用例移到 Copilot 仓（候选 Core+Adapter 配对）（#2）。
+- 通用首写前清单纳入 Core 自己的 CI 文件 `.github/workflows/pactkit.yml`（目录在内、仅文件越界也在 promotion 前拒绝）（#4）。
+- 预览 sync 镜像实际语义：仅报告与 canonical 内容**不同**的副本，相同内容不再误报覆盖（#3）。
+
+### 准入全层可读 + 实际文件清单（round8）
+
+- 契约准入检查**全部适用配置层**：`_declared_schema_version` 不再找到首个可读版本就提前返回，而是遍历所有层收集 unreadable；任一适用层（含共享层）损坏即 `BLOCKED`，不再被合法 Host 覆盖层掩盖成 CURRENT（Story D，#1）。
+- `DeployerBase.project_write_targets` SPI：Core 首写前校验消费 adapter 的**实际事务清单**（Copilot 覆写为 `_transaction_paths`），逐文件 resolve 穿透嵌套 symlink（`.github/skills`→项目内共享目录→托管 Skill→项目外），在 promotion 前拒绝（#3）。
+- 预览文件对比排除为 GHE 检测建的临时 `.git`（不再误报创建 `.git/config`）；`--sync-config-copies` 的其他 Host 覆盖纳入预览清单（#2）。
+
+### 同一份变更清单（round7）
+
+- `validate_integration_write_boundary` 成为执行与预览共用的首写前校验：命名目标 + 集成 Host 配置目录的越界子目录 symlink 扫描（覆盖 adapter skills/prompts/agents，无需 host 字面量）+ `--sync-config-copies` 时所有其他 Host 副本（#1/#3）。在**原项目**上、promotion 前运行；预览亦先校验原项目再复制 shadow。
+- 预览 git 子进程剥离 `GIT_*` 环境：继承的 `GIT_DIR` 曾使 `git init`（cwd=shadow）落到真实仓库并补写模板（#2）。
+- `adopt` 改用 workspace 根解析：从新仓库子目录执行采纳 Git 根（与 preflight 指向一致），不再把 `pactkit.yaml` 写进子目录（#4）。
+- legacy drift 区分「字段缺失」与「记录为空」：`commands: []` 表示曾部署零条，恢复默认属漂移需授权；缺失字段才跳过（#5）。
+
+### 读取/写入点归属落实（round6）
+
+- `resolve_project_root` 的 marker 发现加 Git worktree 边界：`workflow start` 等需标记命令不再从独立内层未采纳 repo 向上借用外层已采纳项目（与 preflight 同一边界）；非 Git 无显式 Workspace 仍失败（#1）。
+- `load_effective_config` 支持 `bounded=True` 并穿过 `config_source_facts`；`generate-id` 用 bounded 读取，Story ID 不再带外层 `developer` 前缀（#1）。
+- 写入边界覆盖适配器真实落盘：Core `backup_existing` 通用备份边界守卫（`.codex/.pactkit-backups` 等）；清单纳入宿主备份目录；Copilot 复用 `_transaction_paths` 在首写前校验 `.github/skills|prompts|agents`；Codex 项目校验补备份目录（#2）。
+- 预览 GHE 保真：从**原项目**读 origin remote 并在 shadow 重建最小 git 仓库（裸 `.git/config` 拷贝被 git 判为「not a git repository」，linked worktree 的 `.git` 是文件）（#3）。
+- 旧安装全局组件漂移门禁：仅**无 `deploy_input_digest` 的 legacy manifest** 的不可解释差异、且无目标全局部署（`-t` 除外）需 `--check` 预览 + `--allow-component-drift` 授权后才应用；现代可解释差异与格式排除子集仍公告但不硬拦（#4 / Story B R2）。
+
+### 副作用入口接线（round5）
+
+- 契约检查 `inspect_project_contract` 改用 bounded 层查找（`find_pactkit_yaml_layers(bounded=True)`）：治理资格是项目**自身**的契约，外层已 Adopt 不再让未采纳内层 Git 仓库被误判 CURRENT、通过 Act 准入（#1）。
+- 写入边界覆盖**实际落盘路径**：清单纳入 `.github/workflows`/`.gitlab-ci.yml`，`_deploy_ci` 写前校验真实 CI 路径；`_run_deploy_command` 在 config promotion **之前**校验边界——越界拒绝时项目与外部目录保持原样（#2）。
+- `integrate -C . --check` 不再崩溃：intent 传绝对根（`Path('.').name` 为空曾使 copytree 撞已存在临时目录）；预览 shadow 保留 `.git/config` 以保真 GitHub Enterprise 检测（#3）。
+- 三适配器发行版本 bump 5.0.2；publish workflow 改为**带依赖**安装适配器，由依赖解析器强制 core 下限（`--no-deps` 曾绕过验证）（#4）。
+
+### 根目录与配置（round4 #2/#3）
+
+- `resolve_workspace_root` 先确定 Git worktree 边界，再在边界内选最近 PactKit marker：独立内层 Git 仓库 / submodule 不再借用外层已采纳项目的 YAML；monorepo 子目录与嵌套已采纳项目语义保留。
+- `resolve_integration_config` 复用规范合并管线（`_merge_layer` 深合并 + `_compose_effective_config` 的 defaults→baseline→project 与 tighten-only），仅把查找范围限定在目标项目根；修复浅 `dict.update()` 丢失 `ci.provider` 与 baseline 的问题。Classic/Codex/OpenCode/Copilot 集成统一走此入口；Copilot 不再用单份 YAML 覆盖合并结果。
+
+### 写入边界（round4 #1）
+
+- 新增 Core 单一写入边界谓词（`deploy_shared.project_write_target_or_none` / `validate_project_write_boundary`），hook channel 安装与项目工件写入共用：`.codex/`、`.claude/` 等宿主目录若为越界 symlink，在第一次写入前拒绝（配置、说明、备份、归属记录全覆盖）。
+- `deploy(project_only=True)` 派发前由 Core 统一校验允许写入的真实路径；`write_initial_config_layers`、classic 说明写入、Codex 项目文件生成各自前置守卫。
+
+### 预览一致性（round4 #5）
+
+- 集成预览保留 `.pactkit/artifacts.json` 归属库，受管说明文件的 ownership 校验与 apply 一致；预览先校验真实根的写入边界。
+- 全局预览的 retire 判定镜像 `retire_disabled_skills`：按 skill 目录整体判断（恰好注册工件且全部 proven 才退役），含用户文件的目录完整保留。
+
+### 适配器版本组合（round4 #4）
+
+- `resolve_integration_config` 首发于 core 5.0.2；codex/opencode/copilot 依赖下限提升至 `>=5.0.2,<5.1.0`，杜绝与已发布 5.0.0/5.0.1 组合时的 `ImportError`。Codex/OpenCode 将该导入移入 `project_only` 分支，全局部署不再依赖集成 API。
+
+## [5.0.0] - 2026-11-26
+
+**Zero-Init：策略全局、上下文本地、状态按需、资产按需。全局 Host 部署与项目集成彻底分离，未采纳仓库可直接 Plan，治理执行确定性准入。**
+
+### 全局部署 / 项目集成（Story B）
+
+- `init/update/upgrade` 仅安装机器全局 Host 资产（`global_only`），不读写任何项目文件；全局输入来自 `~/.pactkit/deploy.yaml` → Baseline → 默认（tighten-only）。
+- `integrate -C ROOT --format HOST` 是显式项目集成（`project_only`），只写项目工件，绝不重装全局 Host 组件；适配器兼容检查前置。
+- `-t` 自定义目标路径边界校验：拒 HOME 根、拒与 Git 项目工作区重叠（含 symlink 逃逸）。
+- 全局 `--check` 预览按宿主渲染，与 apply 写入集一致；`--if-needed` 须输入摘要匹配，legacy 组件选择漂移逐宿主公告。
+- 四适配器（codex/opencode/dsh/copilot）支持 `global_only`/`project_only`，无支持者 fail-closed 跳过。
+
+### Zero-Init Plan（Story A）
+
+- 未采纳仓库显式 `/project-plan` 经共享 Workspace Preflight 直接创建合法 Spec/Story，无需 Adopt/YAML/五空目录/`.pactkit/.version`；有界 write plan 逐项授权。
+- scaffold/board 共用 canonical workspace root；`create_spec --standalone`；HLD/Context 条件化。
+- CodeGraph 默认 preferred：缺 binary 安装需确认，拒绝可 degraded 直接读取并记录缺口。
+
+### 共享 Preflight / CodeGraph（Story C）
+
+- 单一共享只读 `project-preflight --workflow <name> --json`：canonical Root、Contract、Admission、Capability、write plan 四事实分离。
+- CodeGraph 状态机（binary_missing/index_missing/index_stale/index_corrupt/ready），显式 `sync --init/--rebuild`，`DO_NOT_TRACK`/`CODEGRAPH_NO_DAEMON`。
+- 按需目录：CURRENT 与目录完整解耦，资产懒创建。
+
+### 确定性契约准入（Story D）
+
+- 治理执行（Act/Check/Done、Story 转移、受控 Board mutator、Workflow/WorkUnit、Evidence、Done）须 CURRENT 契约；拒绝先于副作用（无锁/`.version`/状态写入）。
+- continuation.start/checkpoint/resume 契约复检；伪造 run/跨 root/跨 host 旁路拒绝；未准入工作不得事后洗白为治理完成。
+- 普通独立文件编辑不被新增全局拦截（诚实边界：PactKit 非文件系统 Sandbox）。
+
+### 评审返工
+
+- 外部评审指出验收须走用户真实路径：integrate 真实全局不变、Plan 模板真实入口、preview/apply 一致、canonical root 共享均已修复并以真实 CLI/部署路径测试验证。
+
 ## [4.4.2] - 2026-11-24
 
 **评审驱动加固：写入可信边界、契约回执证据链、统一规则装配、可执行 Spec 与证据化完成判定。**

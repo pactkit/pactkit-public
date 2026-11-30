@@ -12,7 +12,7 @@
 
 > **PactKit** (Pact 契约 + Kit) is a lightweight dev-enablement scaffold: it gives AI coding assistants the standards, specs and methods of a disciplined engineering workflow, without getting in the way. Ordinary questions and ordinary coding never activate the workflow — you opt in per task. There is no admin plane, no central control, and nothing that cannot be uninstalled.
 >
-> Deterministic operations run as code, not prompts (CODE is the Law). Decisions are grounded in data, not memory (Data is the Truth). 68 CLI subcommands, 9 specialized agents, 12 commands, 25 skills, and a Plan-Act-Check-Done lifecycle you invoke when you want it. One `pip install` deploys to Claude Code, Codex and OpenCode (adapters are opt-in extras).
+> Deterministic operations run as code, not prompts (CODE is the Law). Decisions are grounded in data, not memory (Data is the Truth). 69 CLI subcommands, 9 specialized agents, 12 commands, 25 skills, and a Plan-Act-Check-Done lifecycle you invoke when you want it. One `pip install` deploys to Claude Code, Codex and OpenCode (adapters are opt-in extras).
 
 ### Supported AI Tools
 
@@ -282,13 +282,14 @@ skills, so `/project-plan` and `pactkit-visualize` deploy the same way) plus the
 
 ## CLI Subcommands
 
-PactKit ships 68 deterministic CLI subcommands — operations that were previously delegated to AI prompts are now enforced in Python code (the "C" in P.A.C.T.):
+PactKit ships 69 deterministic CLI subcommands — operations that were previously delegated to AI prompts are now enforced in Python code (the "C" in P.A.C.T.):
 
 | Command | Purpose |
 |---------|---------|
-| `pactkit init` | Deploy toolkit to AI coding assistant |
-| `pactkit update` | Update playbooks (preserves config) |
-| `pactkit upgrade` | Upgrade with format selection |
+| `pactkit init` | Deploy global Host assets to AI coding assistants |
+| `pactkit update` | Re-deploy global Host assets (preserves config) |
+| `pactkit upgrade` | Upgrade global Host assets with format selection |
+| `pactkit integrate` | Integrate PactKit into a project (explicit project scope: `-C ROOT --format HOST`) |
 | `pactkit adopt` | Create a minimal versioned contract for the current project |
 | `pactkit reconcile` | Preview or apply safe project-schema migrations |
 | `pactkit accept-candidates` | Accept `.pactkit-new` deployment candidates and record ownership digests |
