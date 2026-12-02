@@ -4,9 +4,9 @@
 
 | Version | Supported          |
 |---------|--------------------|
+| 5.1.x   | :white_check_mark: |
 | 5.0.x   | :white_check_mark: |
-| 4.4.x   | :white_check_mark: |
-| < 4.4   | :x:                |
+| < 5.0   | :x:                |
 
 We provide security fixes for the current and previous minor release. Users on
 older versions should upgrade — the version is reported by `pactkit version`,

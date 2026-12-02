@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.1.0] - 2026-12-01
+
+### Highlights
+
+- PactKit no longer installs bundled agent roles. This keeps native coding agents in control while preserving Spec-driven development, TDD, and the existing PDCA entry points.
+- Optional `skill_preset: lean` keeps six supporting wrappers and all PDCA entries. The default remains full. The shared runtime uses eight engineering principles; specialist references are optional and driven by actual change risk.
+- Global setup and update do not create project YAML. Project policy and overrides remain available where a team needs them. Ordinary coding does not activate PDCA just because a file exists.
+- Native CodeGraph and secret detection remain available without adding mandatory steps. Local branch protection is opt-in; remote branch protection is unchanged.
+
+### Upgrade
+
+1. Install matching 5.1.x Core and adapters. Classic is bundled. Codex and OpenCode use separate PyPI packages; DSH Python uses the matching Git-tag install from its `python/` subdirectory. The DSH JavaScript plugin is a separate install. Copilot remains a compatibility host, not a 5.1 release target.
+2. Preview the global change with `pactkit update --check`. Opting in to Lean on an existing host requires `pactkit update --allow-component-drift`. Edited or unowned skills are preserved; Codex prints its recovery archive location.
+3. Review any project migration prompt before confirming; existing tracked or user-owned configuration is not automatically deleted. Use `pactkit adopt` only if you intentionally want to establish project configuration. Set explicit local branch protection where a team previously relied on the defaults.
+
 ## [5.0.3] - 2026-11-27
 
 **评审第三至十八轮补丁：根目录语义、写入边界、有效配置与预览一致性收敛。全局部署边界前置校验覆盖所有写入路径（命令 Skill/后处理），预览与执行共用同一校验。核心与三适配器发行版本对齐到 5.0.3（边界 API `_mkdir_within`/`assert_global_component_boundary` 首发，依赖下限随之提升）。**

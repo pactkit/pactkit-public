@@ -12,7 +12,7 @@
 
 > **PactKit** (Pact 契约 + Kit) is a lightweight dev-enablement scaffold: it gives AI coding assistants the standards, specs and methods of a disciplined engineering workflow, without getting in the way. Ordinary questions and ordinary coding never activate the workflow — you opt in per task. There is no admin plane, no central control, and nothing that cannot be uninstalled.
 >
-> Deterministic operations run as code, not prompts (CODE is the Law). Decisions are grounded in data, not memory (Data is the Truth). 69 CLI subcommands, 9 specialized agents, 12 commands, 25 skills, and a Plan-Act-Check-Done lifecycle you invoke when you want it. One `pip install` deploys to Claude Code, Codex and OpenCode (adapters are opt-in extras).
+> Deterministic operations run as code, not prompts (CODE is the Law). Decisions are grounded in data, not memory (Data is the Truth). 69 CLI subcommands, 12 commands, 25 skills, and a Plan-Act-Check-Done lifecycle you invoke when you want it. One `pip install` deploys to Claude Code, Codex and OpenCode (adapters are opt-in extras).
 
 ### Supported AI Tools
 
@@ -48,10 +48,10 @@ commit and push gates but not the pre-tool ones (`auth_gate`, `secrets_gate`,
 ```
 You:  /project-sprint "Add OAuth2 login"
 
- Plan   System Architect scans codebase, writes Spec, updates Board
- Act    Senior Developer writes tests first (RED), then code (GREEN)
- Check  QA Engineer runs 6-phase audit (security + quality + spec alignment)
- Done   Repo Maintainer gates regression, archives story, commits
+ Plan   The current coding agent scans codebase, writes Spec, updates Board
+ Act    The current coding agent writes tests first (RED), then code (GREEN)
+ Check  The current coding agent runs 6-phase audit (security + quality + spec alignment)
+ Done   The current coding agent gates regression, archives story, commits
 ```
 
 ## The P.A.C.T. Governance Contract
@@ -75,7 +75,7 @@ T   Truth    Data is the Truth     Factual basis for all judgment — no memory,
 ## Why PactKit?
 
 - **P.A.C.T. Governance** — A contract between humans and AI agents, with clear boundaries
-- **Multi-Agent Ensemble** — 9 specialized agents collaborate, each with constrained tools
+- **Host-native execution** — use your coding host directly; no bundled role catalog
 - **Full PDCA Lifecycle** — Plan -> Act -> Check -> Done, with quality gates at every stage
 - **Safe by Design** — TDD-first, safe regression, pre-existing test protection
 - **Multi-Tool Support** — Works with Claude Code, OpenCode, and Codex CLI
@@ -90,7 +90,7 @@ Anthropic's engineering team has published their practice for an AI-native softw
 | Plan — `intent.md` | Ideas become committed artifacts with provenance | `/project-clarify` -> `/project-plan` (Spec + Story, timestamped in git history) |
 | Design — `spec.md` | Requirements + design in one pass; policies applied at generation time | Spec generation reads rule modules; `spec_guard` keeps the Spec law during Act |
 | Build — `plan.md` | No code before an accepted plan; guardrails as code, not prompt discipline | Spec lint + consistency check gate `/project-act`; enforcement gates enforce what prompts can only state |
-| Test — `diff + tests` | Sessions self-verify; steering config is regression-tested | TDD loop + regression gates; `commit-gate` blocks RED suites with skip != pass transparency |
+| Test — `diff + tests` | Sessions self-verify; steering config is regression-tested | TDD loop + explicit Check and CI with skip != pass transparency |
 | Deploy — `PR + findings` | Multi-pass review; hooks as allow/ask/block gates | `auth_gate` authorization pairs, `push_gate`, `tamper_guard` — every block and bypass audited |
 | Maintain | Incidents feed the next cycle | Gate telemetry + friction stats (`pactkit stats`) decide what to tune next |
 
@@ -180,19 +180,22 @@ Or run the full cycle in one command:
 
 ## PDCA+ Workflow
 
-| Phase | Command | Agent | What Happens |
-|-------|---------|-------|-------------|
-| **Clarify** | `/project-clarify` | System Architect | Ambiguity detection -> Structured questions -> Clarified brief |
-| **Plan** | `/project-plan` | System Architect | Clarify gate -> Codebase scan -> Spec generation -> Board entry |
-| **Act** | `/project-act` | Senior Developer | Spec lint -> Consistency check -> TDD loop -> Regression check |
-| **Check** | `/project-check` | QA + Security | 8-item security checklist + quality audit + spec alignment |
-| **Done** | `/project-done` | Repo Maintainer | Regression gate -> Archive -> Conventional commit |
-| **Release** | `/project-release` | Repo Maintainer | Version bump -> Snapshot -> Git tag -> GitHub Release |
-| **PR** | `/project-pr` | Repo Maintainer | Push branch -> Create pull request via gh CLI |
-| **Sprint** | `/project-sprint` | Team Lead | One-command automated PDCA orchestration; empty args = Wave Mode (parallel backlog stories via `spec-graph` waves + conflict matrix) |
-| **Hotfix** | `/project-hotfix` | Senior Developer | Fast-track fix bypassing PDCA (with traceability) |
-| **Init** | `/project-init` | System Architect | Bootstrap project structure and governance |
-| **Design** | `/project-design` | Product Designer | PRD generation -> Story decomposition -> Board setup |
+The current coding agent runs each playbook. No PactKit specialist role is required.
+
+| Phase | Command | What Happens |
+|-------|---------|-------------|
+| **Clarify** | `/project-clarify` | Ambiguity detection -> Structured questions -> Clarified brief |
+| **Plan** | `/project-plan` | Clarify gate -> Codebase scan -> Spec generation -> Board entry |
+| **Act** | `/project-act` | Spec lint -> Consistency check -> TDD loop -> Regression check |
+| **Check** | `/project-check` | 8-item security checklist + quality audit + spec alignment |
+| **Done** | `/project-done` | Regression gate -> Archive -> Conventional commit |
+| **Release** | `/project-release` | Version bump -> Snapshot -> Git tag -> GitHub Release |
+| **PR** | `/project-pr` | Push branch -> Create pull request via gh CLI |
+| **Sprint** | `/project-sprint` | Sequential PDCA in this session; empty args plans backlog waves via `spec-graph` |
+| **Hotfix** | `/project-hotfix` | Fast-track fix bypassing PDCA (with traceability) |
+| **Init** | `/project-init` | Bootstrap project structure and governance |
+| **Design** | `/project-design` | PRD generation -> Story decomposition -> Board setup |
+| **Debug** | `/project-debug` | Read-only diagnosis backed by evidence |
 
 ### When to Use What
 
@@ -230,37 +233,68 @@ You have a task
 | Trace | Plan Phase 1, Act Phase 1 | Deep code tracing and execution flow analysis |
 | Release | Release Phase 1 | Version release: snapshot, archive, Git tag |
 
-### Agent Skills (invoked via agent roles)
+### On-demand skills
 
-| Skill | Available To | Purpose |
-|-------|-------------|---------|
-| Draw | visual-architect, system-architect | Generate Draw.io XML architecture diagrams |
-| Status | system-medic | Project state overview |
-| Doctor | system-medic | Diagnose project health |
-| Review | qa-engineer | PR Code Review |
-| Analyze | senior-developer (Act inline) | Cross-artifact consistency check: Spec <-> Board <-> Test Cases |
+| Skill | Purpose |
+|-------|---------|
+| Draw | Generate Draw.io XML architecture diagrams |
+| Status | Project state overview |
+| Doctor | Diagnose project health |
+| Review | PR Code Review |
+| Analyze | Cross-artifact consistency check: Spec <-> Board <-> Test Cases |
 
-## Agent Ensemble
+## Coding Agent Roles
 
-PactKit deploys 9 specialized agents, each with constrained tools and focused responsibilities:
+PactKit does not ship specialist agents or a role-selection switch. The coding
+host's native agents and delegation are independent of PactKit's Spec, TDD, and
+verification workflows. Existing PactKit `agents`, `agent_models`, and
+`exclude.agents` entries are ignored; no configuration edit is required to
+retire bundled roles. On redeploy PactKit removes only known, unchanged files
+with an ownership record in the old deployment manifest. Linked directories,
+customized files, and user-created role files are preserved. Upgrade Core to
+5.0.4 before installing the corresponding Codex, OpenCode, or DSH adapters.
 
-| Agent | Role | Core Capability |
-|-------|------|----------------|
-| System Architect | Architecture design | Maintain Intent Graph, write Specs |
-| Senior Developer | Full-stack development | TDD loop, call chain analysis, hotfix |
-| QA Engineer | Quality gates | Deep check (P0-P3), PR review |
-| Security Auditor | Security audit | OWASP scanning, threat modeling |
-| Repo Maintainer | Repository ops | Cleanup, archiving, Git conventions, releases |
-| System Medic | System diagnostics | Configuration drift repair |
-| Visual Architect | Architecture visualization | Draw.io XML generation |
-| Code Explorer | Code tracing | Call graph + sequence diagram |
-| Product Designer | Product design | PRD, story decomposition, board init |
+### Project-local artifacts after an upgrade
+
+Global `pactkit update` never migrates project files. Related project commands
+report suspected local shadows on stderr. No Doctor command is required:
+
+1. Run `pactkit migrate --project` at the project root (or
+   `pactkit -C <root> migrate --project`). This only previews: `ARCHIVE`
+   requires an unchanged historical ledger record and a verified, current
+   globally installed counterpart from the same host. `ARCHIVE-CONFIG` is
+   limited to verified unchanged local placeholders. `REVIEW` is never applied.
+2. Check the exact paths. Only run the printed `--apply-plan` command if you
+   approve them. Changed input or a different project requires a new preview.
+3. If necessary, use `.pactkit/migration-backups/<digest>/manifest.json` to
+   locate and restore the original files and pre-migration host ledger. Only
+   the confirmed legacy entries are removed from that ledger. If interrupted,
+   preview again for a recovery command that restores only this migration’s
+   changes without resuming them. Never use the archive as a command
+   discovery location or commit it. Project verification, audit, ownership,
+   handover and active policy are not migration targets.
+
+Flat `commands/project-*.md` and skill `SKILL.md` bodies are discovered in
+historical Claude Code, Codex, OpenCode and DSH locations. Legacy
+`pactkit_tools.py`, project-local command helpers and obsolete selectors in
+`pactkit.yaml` are listed for review, not removed without proof. Current
+host-global commands and their helpers, project-specific policies and native
+user overrides are not migration targets.
 
 ## Skills
 
 PactKit deploys 25 skills. That total is the 12 PDCA commands (registered as
 skills, so `/project-plan` and `pactkit-visualize` deploy the same way) plus the
 13 tool skills below, auto-invoked by commands:
+
+For fewer discoverable wrappers, set `skill_preset: lean` in
+`~/.pactkit/deploy.yaml`. The lean preset keeps the workflow commands, six
+built-in supporting skills, and the underlying CLI commands. The default
+(`skill_preset: full`) and explicit `skills:` selections still work.
+For an existing install, run `pactkit update --check` to preview the selection;
+only after review, run `pactkit update --allow-component-drift` to apply.
+User-edited or unowned files are not retired. On Codex, the update prints
+the recovery archive location for any retired wrappers.
 
 13 tool skills (4 scripted + 9 prompt-only):
 
@@ -290,13 +324,13 @@ PactKit ships 69 deterministic CLI subcommands — operations that were previous
 | `pactkit update` | Re-deploy global Host assets (preserves config) |
 | `pactkit upgrade` | Upgrade global Host assets with format selection |
 | `pactkit integrate` | Integrate PactKit into a project (explicit project scope: `-C ROOT --format HOST`) |
-| `pactkit adopt` | Create a minimal versioned contract for the current project |
+| `pactkit adopt` | Opt in to a shared project policy file |
 | `pactkit reconcile` | Preview or apply safe project-schema migrations |
 | `pactkit accept-candidates` | Accept `.pactkit-new` deployment candidates and record ownership digests |
 | `pactkit config reconcile` | Preview (default) or apply config migrations — promotes a legacy single-host config to a shared root |
 | `pactkit migrate` | Run the explicit legacy migrations (idempotent; `--dry-run` to preview) |
 | `pactkit ownership adopt --path PATH` | Preview (default) or record PATH's current digest as the approved baseline |
-| `pactkit project-preflight` | Check adoption and compatibility before governed work |
+| `pactkit project-preflight` | Check workspace policy and compatibility before governed work |
 | `pactkit version` | Show installed version |
 | `pactkit schema` | Print document schemas |
 | `pactkit doctor` | Diagnose project health (HLD drift, board, config, deployment content parity, adapter skew) |
@@ -347,7 +381,7 @@ PactKit ships 69 deterministic CLI subcommands — operations that were previous
 | `pactkit lint-testcase` | Validate test case structure |
 | `pactkit lint-adr` | Validate ADR file structure |
 | `pactkit done-verify` | Archive honesty gate: requirement→test evidence chain, checkbox↔case consistency, status machine (blocks `/project-done` on FAIL) |
-| `pactkit commit-gate` | Pre-commit test gate with skip≠pass transparency; stack-aware (pytest/npm test/go test/mvn/gradle); counts via junitxml — immune to repo `addopts` verbosity tricks; `--full` for the complete local suite; `--install --migrate` moves an existing project onto the pre-commit chain |
+| `pactkit commit-gate` | Explicit local test verification with skip≠pass transparency; stack-aware (pytest/npm test/go test/mvn/gradle); counts via junitxml — immune to repo `addopts` verbosity tricks; `--full` for the complete local suite; `--install --migrate` moves an existing project onto the pre-commit chain |
 | `pactkit gate` | Session context hooks (`--hook session-start/pre-compact`) + external-effect authorization (`pactkit gate <scope> [--ttl-minutes N]`) |
 | `pactkit deps` | External dependency check (`deps check`) and guided install (`deps install`) for node/codegraph/gh |
 | `pactkit schema config` | List every pactkit.yaml key with default, effective value, and source |
@@ -390,18 +424,40 @@ PactKit ships 69 deterministic CLI subcommands — operations that were previous
   past the first three are still read and verified.
 - `pactkit risk --json` returns the full per-concern decisions for review.
 
+### Legacy role files after a global update
+
+A version marker confirms the PactKit installation, not that the host contains
+no other agents. If Codex has a TOML file with a retired role name,
+`pactkit update --check` and a normal global update list and preserve it.
+Those names do not establish ownership. Review the files and any
+`config.toml` references before archiving anything into a durable backup;
+PactKit does not modify those files or the user's Codex configuration.
+
+A `.pactkit-new` file is a proposed replacement for a user-modified file,
+not proof the replacement is active. Diff the two files and back up the
+original somewhere durable before accepting the candidate.
+
 ### Enforcement Gates (2.25.0)
 
 The hook layer enforces the rules prompt text can only state — protected branches, specs, credentials, and external effects survive a conflicting instruction instead of losing to it:
 
 | Gate | Blocks | Bypass (human/config only) |
 |------|--------|---------------------------|
-| `push_gate` | Direct push to a protected branch (default `main`/`master`) | `PACTKIT_ALLOW_DIRECT_PUSH=1` or `enforcement.allow_direct_push` |
-| `commit_gate` | Commits on protected branches (default) and RED test suites | same as push_gate; `commit_gate.test_policy: fast` (default) scopes tests by mapping and marks `requires_full_suite` instead of escalating |
+| `push_gate` | Direct push to a branch explicitly protected in project or organization policy | `PACTKIT_ALLOW_DIRECT_PUSH=1` or `enforcement.allow_direct_push` |
+| `commit_gate` | Commits on explicitly protected branches and RED test suites | same as push_gate; `commit_gate.test_policy: fast` (default) scopes tests by mapping and marks `requires_full_suite` instead of escalating |
 | `spec_guard` | Editing a spec that has an active preflight receipt (Spec is Law during Act) | `PACTKIT_ALLOW_SPEC_EDIT=1` via the `!` prefix — human channel only; the agent cannot authorize this one |
 | `auth_gate` | External-effect commands (PR/release/publish/repo) until the user confirms | `pactkit gate <scope>` TTL token or `PACTKIT_AUTHORIZED=1` |
 | `secrets_gate` | Literal credential material in commands (env-var indirection is exempt) | `PACTKIT_ALLOW_SECRET=1` |
 | `tamper_guard` | Modifying enforcement artifacts (hooks, gate registrations, audit records, `pactkit.yaml`, settings env) | `PACTKIT_ALLOW_CONFIG_EDIT=1` |
+
+**Branch policy is opt-in.** When neither the repository nor its organisation baseline
+declares local protection, Git and the remote decide whether a direct push is allowed.
+Use `enforcement.protected_branches: [main, master]` to require the local PR-only
+workflow. Existing explicit lists (including empty lists) stay unchanged. A legacy
+explicit `allow_direct_push: false` with no branch list still opts into protection
+for `main` and `master`. A rejected or unreadable configuration keeps fail-safe
+protection and any valid baseline. This does not change remote rules, credential
+scanning, authorization, index checks, or test/CI policy.
 
 All blocks/bypasses are audited (`.pactkit/enforcement/`) and feed `pactkit stats` as gate telemetry (per-gate block counts, per-command invocation counts, authorization pairs) — the friction data that decides what to tune next.
 
@@ -431,6 +487,17 @@ and listed in the [support matrix](docs/guides/support-matrix.md)): a push
 carrying several refspecs surfaces only its **first** ref to the policy, and
 deleting a remote ref does not run the pre-push stage at all. Protected-branch
 deletion protection belongs on the server, not in a local hook.
+
+The Git hook checks the staged snapshot (credentials, index and branch policy),
+not test results. Agent hooks retain recognized external-effect approval and
+protected-file checks. Use Check or CI for required test evidence; a successful
+commit is not verification. Run `pactkit commit-gate --full` for an explicit
+complete local test run. CodeGraph is optional: discover native queries with `codegraph --help` and
+subcommand help. For Check, `pactkit regression --json --graph-report <path>
+<changed-files>` can read native `affected --json` output as advisory candidates.
+It does not refresh an index, execute tests, verify report freshness, or reduce
+regression obligations. Existing `pactkit query` and `--graph-candidates`
+remain available for compatibility.
 
 Migrate an existing project with `pactkit commit-gate --install --migrate`
 (preflight read-only: `pactkit commit-gate --install --check`) — it also
@@ -464,7 +531,6 @@ PactKit supports four deployment formats:
 ├── CLAUDE.md                 <- Project context entry point
 ├── rules/                    <- 21 rule modules (loaded per-command, not globally)
 ├── skills/                   <- 25 skill packages (12 commands + 13 tool skills)
-└── agents/                   <- 9 agent definitions
 ```
 
 Commands are deployed as skills (`skills/project-*/SKILL.md`), invoked with `/project-plan`.
@@ -476,7 +542,6 @@ Commands are deployed as skills (`skills/project-*/SKILL.md`), invoked with `/pr
 ├── AGENTS.md                 <- On-demand @reference index (lazy rule loading)
 ├── rules/                    <- 21 rule modules
 ├── commands/                 <- 12 command playbooks (auto-discovered, invoked via /)
-├── agents/                   <- 9 agent definitions (mode: subagent)
 ├── skills/                   <- 13 tool skills (AI agent loads on demand)
 └── opencode.json             <- Global config (model routing, instructions)
 ```
@@ -530,6 +595,29 @@ Session context is generated locally at `.pactkit/context.md` and is ignored by 
 
 ### pactkit.yaml Configuration Reference
 
+A Git worktree can run Plan, Act, Check, and Done without any project YAML.
+Explicit workflow invocation, repository boundaries, Specs, approvals, and
+evidence still apply. Defaults include the organization baseline where
+configured. Use a root `pactkit.yaml` only for settings the repository shares
+(e.g., CI, repository-specific enforcement); `pactkit adopt` is opt-in.
+Global deployment settings remain separate in `~/.pactkit/deploy.yaml`.
+Project integration no longer creates host YAML copies. Existing layers are
+still read for compatibility. Normal workflow entry points flag legacy host
+copies; `pactkit migrate --project` shows a read-only inventory. Compare effective
+policy before retiring a copy. An untracked, byte-identical generated host
+placeholder can be backed up and removed only with the exact approval token
+from the preview, while valid shared policy remains. Tracked, edited, linked
+or unreadable config is review-only. Backups are at
+`.pactkit/migration-backups/<plan>/`.
+
+If a deployment selection is personal, put it in `~/.pactkit/deploy.yaml`
+after considering the effect on all repositories. For a personal Story ID prefix,
+set `story_id: {developer: alice}` in `~/.pactkit/preferences.yaml`. This is an
+ID-generation fallback, not a deployment setting; explicit project or organization
+values still win. No migration writes either global file. Merely having project
+YAML does not activate PDCA; explicitly invoke the workflow when wanted.
+
+
 **Which file is read** (per-host since 2026-09-18). Config resolves in layers,
 lowest precedence first:
 
@@ -550,20 +638,18 @@ when you want one shared config after all.
 |-------|------|---------|-------------|
 | `stack` | string | auto-detected | Project stack (`python`, `node`, `go`, `java`) |
 | `developer` | string | `""` | Developer prefix for Story IDs (multi-developer collaboration) |
-| `agents` | list | all 9 | Agent definitions to deploy |
 | `commands` | list | all 12 | Command playbooks to deploy |
 | `skills` | list | all 25 | Skills to deploy (12 commands + 13 tool skills) |
-| `rules` | list | all 21 | Constitution rule modules to deploy |
-| `enforcement` | object | see below | Gate configuration — `protected_branches` (`["main","master"]`), `allow_direct_push` (`false`), `tamper_guard` (`true`), `spec_guard` (`true`), `auth_gate` (`true`), `secrets_gate` (`true`), `auth_ttl_minutes` (`30`) |
+| `rules` | list | all 22 | Constitution rule modules to deploy |
+| `enforcement` | object | see below | Gate configuration — `protected_branches` (`[]`; no local branch policy by default), `allow_direct_push` (`false`), `tamper_guard` (`true`), `spec_guard` (`true`), `auth_gate` (`true`), `secrets_gate` (`true`), `auth_ttl_minutes` (`30`) |
 | `telemetry` | object | `enabled: true` | Local-only usage telemetry (`.pactkit/events/`). Set `enabled: false` to stop recording; gate verdicts are unaffected |
-| `exclude` | object | `{}` | Components to exclude (e.g., `exclude.agents: [agent-name]`) |
+| `exclude` | object | `{}` | Components to exclude (e.g., `exclude.skills: [skill-name]`) |
 | `visualize.graph_provider` | string | (absent) | Code-relation backend. Absent/`auto` = Codegraph (the single source). Explicit `builtin_graph` returns a retirement notice — the MMD-based provider is gone |
 | `ci` | object | `provider: none` | CI/CD pipeline generation (`github`, `gitlab`, `none`). Sub-fields: `runner` (default: `ubuntu-latest`), `language_version` (default: auto per stack), `github_host` (GHE server address), `actions_ref` (GHE actions prefix), `push_paths_ignore` (path globs skipped on **push** only — `pull_request` stays unfiltered so required checks never disappear for a doc-only PR) |
 | `issue_tracker` | object | `provider: none` | External issue tracker (`github`, `none`) |
 | `hooks` | object | disabled | Opt-in hook templates (pre-commit, post-test, pre-push) |
 | `lint_blocking` | bool | `false` | Whether lint failures block commits |
 | `auto_fix` | bool | `false` | Whether to auto-fix lint errors |
-| `agent_models` | object | `{}` | Per-agent model overrides (`haiku`, `sonnet`, `opus`, `inherit`) |
 | `command_models` | object | defaults | Per-command model overrides for OpenCode deployment |
 | `write_scope` | object | (absent) | Declare `source_roots`/`test_roots`/`docs_roots` for non-standard directory layouts (e.g. `frontend/src`, `backend/`, `directus-extensions/`). It informs optional workflow integrations and project tooling; normal `project-act` work remains in the current session and is never blocked by a stale workflow scope. |
 
@@ -591,12 +677,11 @@ As of **2.26.0**, PactKit is a lightweight development-enablement scaffold with
 **zero MCP server injection** — `pactkit init` no longer registers any server,
 and the self-hosted governance MCP server is retired (`pactkit mcp` prints the
 retirement note and migration path). Host-side MCP servers you configure
-yourself (Context7, Playwright, Chrome DevTools, Memory, …) still work: the
+yourself (Playwright, Chrome DevTools, Memory, …) still work: the
 playbooks reference them conditionally and skip gracefully when unavailable.
 
 | MCP Server | Purpose | PDCA Phase |
 |------------|---------|------------|
-| Context7 | Library documentation lookup | Act |
 | Playwright | Browser automation testing | Check |
 | Chrome DevTools | Performance/console/network | Check |
 | Memory | Cross-session knowledge graph | Plan/Act/Done |
@@ -670,7 +755,7 @@ rule health. `pactkit doctor --json` emits the same data for scripts.
 
 | Symptom | Likely cause | What to do |
 |---------|--------------|------------|
-| A commit is blocked with `commit-gate` | Tests are RED, or you are committing directly to a protected branch | Fix the tests, or push a feature branch and open a PR. `enforcement.allow_direct_push: true` is for single-maintainer repos that work directly on `main` |
+| A commit is blocked with `commit-gate` | A staged credential was detected, the Git index check failed, or the branch is protected | Fix the staged finding, or use a feature branch and open a PR. `enforcement.allow_direct_push: true` is for single-maintainer repos that work directly on `main` |
 | A command is blocked with `push-gate` / `auth-gate` | Direct push to a protected branch, or an external-effect command (`gh pr create`, `npm publish`, …) without authorization | Run `pactkit gate authorize <scope>` after the user agrees, or have the user run it themselves |
 | A spec edit is blocked with `spec-guard` during Act | The spec has a live preflight receipt (Spec is Law) — this key is deliberately not agent-issuable | Finish the implementation, route the change through `/project-plan`, or run the edit yourself with the `!` prefix and `PACTKIT_ALLOW_SPEC_EDIT=1` |
 | Gates behave inconsistently across teammates | Deployments are stale — each clone updates independently | `pactkit update` in that project, then `pactkit doctor` |
